@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NoteFlow — Share Ideas Openly</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --ink:       #0D0D0F;
+    --page:      #F7F5F0;
+    --mist:      #E8E4DC;
+    --ash:       #B8B2A8;
+    --pulse:     #FF4D1C;
+    --pulse-dim: #FF4D1C22;
+    --teal:      #0D7377;
+    --teal-dim:  #0D737722;
+    --gold:      #C9A84C;
+    --card-bg:   #FFFFFF;
+    --shadow:    0 2px 12px rgba(13,13,15,.08);
+    --shadow-lg: 0 8px 40px rgba(13,13,15,.14);
+    --radius:    14px;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Space Grotesk', sans-serif;
+    --serif: 'Playfair Display', serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--page);
+    color: var(--ink);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── UTILITY ─────────────────────────────── */
+  .hidden { display: none !important; }
+  .flex { display: flex; }
+  .gap-2 { gap: .5rem; }
+  .gap-3 { gap: .75rem; }
+  .items-center { align-items: center; }
+  .justify-between { justify-content: space-between; }
+  .w-full { width: 100%; }
+  .text-sm { font-size: .85rem; }
+  .text-xs { font-size: .75rem; }
+  .muted { color: var(--ash); }
+  .mono { font-family: var(--mono); }
+
+  /* ── TOAST ───────────────────────────────── */
+  #toast-area {
+    position: fixed; top: 1.5rem; right: 1.5rem;
+    z-index: 9999; display: flex; flex-direction: column; gap: .5rem;
+    pointer-events: none;
+  }
+  .toast {
+    background: var(--ink); color: var(--page);
+    padding: .75rem 1.25rem;
+    border-radius: 10px;
+    font-size: .85rem;
+    animation: slideIn .3s ease;
+    pointer-events: auto;
+    border-left: 3px solid var(--pulse);
+  }
+  .toast.success { border-left-color: var(--teal); }
+  @keyframes slideIn {
+    from { transform: translateX(120%); opacity: 0; }
+    to   { transform: translateX(0);    opacity: 1; }
+  }
+
+  /* ── MODAL OVERLAY ───────────────────────── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(13,13,15,.55);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    padding: 1rem;
+    animation: fadeIn .2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ══════════════════════════════════════════ */
+  /*  AUTH SCREEN                               */
+  /* ══════════════════════════════════════════ */
+  #auth-screen {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .auth-hero {
+    background: var(--ink);
+    display: flex; flex-direction: column;
+    justify-content: center; padding: 4rem;
+    position: relative; overflow: hidden;
+  }
+  .auth-hero::before {
+    content: '';
+    position: absolute; top: -20%; left: -20%;
+    width: 80%; height: 80%;
+    background: radial-gradient(circle, var(--pulse) 0%, transparent 70%);
+    opacity: .12;
+    pointer-events: none;
+  }
+  .auth-hero::after {
+    content: '';
+    position: absolute; bottom: -10%; right: -10%;
+    width: 60%; height: 60%;
+    background: radial-gradient(circle, var(--teal) 0%, transparent 70%);
+    opacity: .18;
+    pointer-events: none;
+  }
+  .hero-label {
+    font-family: var(--mono);
+    font-size: .7rem;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--pulse);
+    margin-bottom: 1.5rem;
+  }
+  .hero-title {
+    font-family: var(--serif);
+    font-size: clamp(2.5rem, 4vw, 3.5rem);
+    color: #fff;
+    line-height: 1.1;
+    margin-bottom: 1.5rem;
+  }
+  .hero-title em {
+    font-style: italic;
+    color: var(--gold);
+  }
+  .hero-desc {
+    color: var(--ash);
+    font-size: 1rem;
+    max-width: 32ch;
+    line-height: 1.7;
+    margin-bottom: 3rem;
+  }
+  .hero-tags {
+    display: flex; flex-wrap: wrap; gap: .5rem;
+  }
+  .hero-tag {
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.12);
+    color: #fff;
+    padding: .3rem .75rem;
+    border-radius: 50px;
+    font-size: .78rem;
+    font-family: var(--mono);
+  }
+  .floating-notes {
+    position: absolute; right: 2rem; top: 50%;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: .75rem;
+    opacity: .3;
+    pointer-events: none;
+  }
+  .fn-card {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px;
+    padding: .75rem 1rem;
+    font-size: .7rem;
+    color: #fff;
+    width: 180px;
+    transform: rotate(-2deg);
+  }
+  .fn-card:nth-child(2) { transform: rotate(1.5deg) translateX(20px); }
+  .fn-card:nth-child(3) { transform: rotate(-1deg) translateX(10px); }
+
+  .auth-panel {
+    background: var(--page);
+    display: flex; align-items: center; justify-content: center;
+    padding: 3rem 2rem;
+  }
+  .auth-box {
+    width: 100%; max-width: 420px;
+  }
+  .auth-logo {
+    font-family: var(--mono);
+    font-size: .8rem;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    color: var(--pulse);
+    margin-bottom: 2.5rem;
+    display: flex; align-items: center; gap: .5rem;
+  }
+  .logo-dot {
+    width: 8px; height: 8px;
+    background: var(--pulse);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.6); opacity: .5; }
+  }
+  .auth-title {
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: .4rem;
+  }
+  .auth-sub {
+    color: var(--ash);
+    margin-bottom: 2rem;
+    font-size: .9rem;
+  }
+
+  .tab-row {
+    display: flex;
+    background: var(--mist);
+    border-radius: 10px;
+    padding: .25rem;
+    margin-bottom: 2rem;
+  }
+  .tab-btn {
+    flex: 1; padding: .55rem;
+    border: none; background: none;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: .9rem;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--ash);
+    transition: all .2s;
+  }
+  .tab-btn.active {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+
+  .field-group { margin-bottom: 1.2rem; }
+  .field-label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--ash);
+    margin-bottom: .45rem;
+  }
+  .field-input {
+    width: 100%;
+    padding: .75rem 1rem;
+    border: 2px solid var(--mist);
+    border-radius: var(--radius);
+    font-family: var(--sans);
+    font-size: .95rem;
+    background: #fff;
+    color: var(--ink);
+    transition: border-color .2s, box-shadow .2s;
+    outline: none;
+  }
+  .field-input:focus {
+    border-color: var(--pulse);
+    box-shadow: 0 0 0 4px var(--pulse-dim);
+  }
+  .field-input::placeholder { color: var(--ash); }
+
+  .btn-primary {
+    width: 100%;
+    padding: .85rem;
+    background: var(--ink);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--sans);
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    margin-top: .5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.08), transparent);
+    transform: translateX(-100%);
+    transition: transform .4s;
+  }
+  .btn-primary:hover::after { transform: translateX(100%); }
+  .btn-primary:hover { background: #1a1a1f; }
+  .btn-primary:active { transform: scale(.98); }
+
+  .divider {
+    display: flex; align-items: center; gap: .75rem;
+    margin: 1.5rem 0;
+    color: var(--ash); font-size: .8rem;
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1;
+    height: 1px; background: var(--mist);
+  }
+
+  .auth-footer {
+    text-align: center;
+    color: var(--ash);
+    font-size: .85rem;
+    margin-top: 1.5rem;
+  }
+  .auth-footer a {
+    color: var(--pulse);
+    text-decoration: none;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* ══════════════════════════════════════════ */
+  /*  APP SHELL                                 */
+  /* ══════════════════════════════════════════ */
+  #app-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── TOPBAR ──────────────────────────────── */
+  .topbar {
+    background: var(--ink);
+    color: #fff;
+    padding: 0 2rem;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .topbar-logo {
+    font-family: var(--mono);
+    font-size: .8rem;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    display: flex; align-items: center; gap: .5rem;
+    color: #fff;
+  }
+  .topbar-nav {
+    display: flex; gap: .25rem;
+  }
+  .nav-btn {
+    padding: .45rem .9rem;
+    border: none;
+    background: none;
+    color: var(--ash);
+    font-family: var(--sans);
+    font-size: .85rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all .2s;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .nav-btn.active { background: rgba(255,255,255,.12); color: #fff; }
+  .topbar-user {
+    display: flex; align-items: center; gap: .75rem;
+  }
+  .user-avatar {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: var(--pulse);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .85rem;
+    color: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .btn-ghost {
+    padding: .4rem .9rem;
+    border: 1px solid rgba(255,255,255,.2);
+    background: none;
+    color: rgba(255,255,255,.8);
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: .82rem;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-ghost:hover {
+    background: rgba(255,255,255,.08);
+    color: #fff;
+  }
+
+  /* ── MAIN LAYOUT ─────────────────────────── */
+  .app-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 2rem;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  /* ── SIDEBAR ─────────────────────────────── */
+  .sidebar {
+    position: sticky; top: 80px;
+  }
+  .sidebar-section {
+    margin-bottom: 2rem;
+  }
+  .sidebar-label {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    color: var(--ash);
+    margin-bottom: .75rem;
+    padding-left: .5rem;
+  }
+  .sidebar-item {
+    display: flex; align-items: center; gap: .65rem;
+    padding: .6rem .75rem;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: .88rem;
+    font-weight: 500;
+    color: var(--ink);
+    transition: all .15s;
+    border: none; background: none;
+    width: 100%; text-align: left;
+  }
+  .sidebar-item:hover { background: var(--mist); }
+  .sidebar-item.active {
+    background: var(--pulse-dim);
+    color: var(--pulse);
+  }
+  .sidebar-item .icon { font-size: 1rem; width: 20px; }
+  .sidebar-count {
+    margin-left: auto;
+    background: var(--mist);
+    color: var(--ash);
+    font-size: .7rem;
+    font-family: var(--mono);
+    padding: .1rem .45rem;
+    border-radius: 50px;
+  }
+  .sidebar-item.active .sidebar-count {
+    background: var(--pulse-dim);
+    color: var(--pulse);
+  }
+
+  .btn-new-note {
+    width: 100%;
+    padding: .75rem;
+    background: var(--pulse);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--sans);
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center;
+    justify-content: center; gap: .5rem;
+    transition: all .2s;
+    margin-bottom: 1.5rem;
+  }
+  .btn-new-note:hover { background: #e63a10; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(255,77,28,.35); }
+
+  /* ── NOTES GRID ──────────────────────────── */
+  .notes-main { min-height: 60vh; }
+  .notes-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+  }
+  .notes-title {
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+  .search-bar {
+    display: flex; align-items: center; gap: .5rem;
+    background: #fff;
+    border: 2px solid var(--mist);
+    border-radius: 10px;
+    padding: .45rem .9rem;
+    transition: border-color .2s;
+  }
+  .search-bar:focus-within { border-color: var(--pulse); }
+  .search-bar input {
+    border: none; outline: none;
+    background: none;
+    font-family: var(--sans);
+    font-size: .88rem;
+    width: 200px;
+    color: var(--ink);
+  }
+  .search-bar input::placeholder { color: var(--ash); }
+
+  .notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.25rem;
+  }
+
+  .note-card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    cursor: pointer;
+    border: 2px solid transparent;
+    box-shadow: var(--shadow);
+    transition: all .2s;
+    position: relative;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .note-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--pulse), var(--gold));
+    opacity: 0;
+    transition: opacity .2s;
+  }
+  .note-card:hover {
+    border-color: var(--mist);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+  }
+  .note-card:hover::before { opacity: 1; }
+  .note-card.shared::before { opacity: .5; background: linear-gradient(90deg, var(--teal), #5eead4); }
+
+  .note-card-tag {
+    display: inline-flex; align-items: center; gap: .3rem;
+    font-size: .68rem;
+    font-family: var(--mono);
+    padding: .2rem .55rem;
+    border-radius: 50px;
+    background: var(--mist);
+    color: var(--ash);
+    margin-bottom: .75rem;
+    width: fit-content;
+  }
+  .note-card-tag.public { background: var(--teal-dim); color: var(--teal); }
+  .note-card-tag.private { background: var(--pulse-dim); color: var(--pulse); }
+
+  .note-card-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: .5rem;
+    line-height: 1.3;
+  }
+  .note-card-body {
+    font-size: .83rem;
+    color: var(--ash);
+    flex: 1;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    margin-bottom: 1rem;
+    line-height: 1.6;
+  }
+  .note-card-footer {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--mist);
+    padding-top: .75rem;
+    margin-top: auto;
+  }
+  .note-card-meta {
+    font-size: .72rem;
+    color: var(--ash);
+    font-family: var(--mono);
+  }
+  .note-card-actions {
+    display: flex; gap: .3rem;
+  }
+  .card-action-btn {
+    width: 28px; height: 28px;
+    border: none;
+    background: var(--mist);
+    border-radius: 7px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .8rem;
+    transition: all .15s;
+    color: var(--ash);
+  }
+  .card-action-btn:hover { background: var(--pulse-dim); color: var(--pulse); }
+  .card-action-btn.danger:hover { background: #ffeeed; color: #e53e3e; }
+  .card-action-btn.share:hover { background: var(--teal-dim); color: var(--teal); }
+
+  /* ── EMPTY STATE ─────────────────────────── */
+  .empty-state {
+    text-align: center; padding: 5rem 2rem;
+    color: var(--ash);
+    grid-column: 1 / -1;
+  }
+  .empty-icon { font-size: 3.5rem; margin-bottom: 1rem; opacity: .5; }
+  .empty-state h3 { font-size: 1.1rem; color: var(--ink); margin-bottom: .5rem; }
+  .empty-state p { font-size: .88rem; margin-bottom: 1.5rem; }
+  .btn-inline {
+    padding: .6rem 1.4rem;
+    background: var(--pulse);
+    color: #fff; border: none;
+    border-radius: 10px;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: .88rem;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .btn-inline:hover { background: #e63a10; }
+
+  /* ══════════════════════════════════════════ */
+  /*  NOTE EDITOR MODAL                         */
+  /* ══════════════════════════════════════════ */
+  .modal-box {
+    background: var(--card-bg);
+    border-radius: 20px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    animation: scaleIn .25s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes scaleIn {
+    from { transform: scale(.9); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .modal-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    padding: 1.5rem 1.75rem 0;
+  }
+  .modal-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .modal-close {
+    width: 32px; height: 32px;
+    border: none; background: var(--mist);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+    color: var(--ash);
+  }
+  .modal-close:hover { background: var(--pulse-dim); color: var(--pulse); }
+  .modal-body { padding: 1.25rem 1.75rem; }
+  .modal-footer {
+    padding: 0 1.75rem 1.5rem;
+    display: flex; gap: .75rem;
+    justify-content: flex-end;
+  }
+
+  .editor-title-input {
+    width: 100%;
+    font-family: var(--sans);
+    font-size: 1.35rem;
+    font-weight: 700;
+    border: none; outline: none;
+    background: none;
+    color: var(--ink);
+    padding: .5rem 0;
+    border-bottom: 2px solid var(--mist);
+    margin-bottom: 1rem;
+    transition: border-color .2s;
+  }
+  .editor-title-input:focus { border-bottom-color: var(--pulse); }
+  .editor-title-input::placeholder { color: var(--ash); font-weight: 400; }
+
+  .editor-textarea {
+    width: 100%;
+    min-height: 220px;
+    font-family: var(--sans);
+    font-size: .95rem;
+    border: none; outline: none;
+    background: none;
+    color: var(--ink);
+    resize: vertical;
+    line-height: 1.7;
+  }
+  .editor-textarea::placeholder { color: var(--ash); }
+
+  .editor-options {
+    display: flex; align-items: center;
+    gap: 1.5rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--mist);
+    border-bottom: 1px solid var(--mist);
+    margin-bottom: 1rem;
+  }
+  .toggle-group {
+    display: flex; align-items: center; gap: .6rem;
+    font-size: .85rem;
+  }
+  .toggle {
+    position: relative; width: 40px; height: 22px;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; cursor: pointer;
+    inset: 0;
+    background: var(--mist);
+    border-radius: 50px;
+    transition: background .2s;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    left: 3px; top: 3px;
+    width: 16px; height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform .2s;
+    box-shadow: 0 1px 4px rgba(0,0,0,.15);
+  }
+  .toggle input:checked + .toggle-slider { background: var(--teal); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+
+  .tag-input-wrap {
+    display: flex; align-items: center; gap: .5rem;
+    flex: 1;
+  }
+  .tag-input {
+    border: 1px solid var(--mist);
+    background: var(--page);
+    border-radius: 8px;
+    padding: .3rem .65rem;
+    font-family: var(--mono);
+    font-size: .78rem;
+    outline: none;
+    width: 120px;
+    color: var(--ink);
+    transition: border-color .2s;
+  }
+  .tag-input:focus { border-color: var(--pulse); }
+  .tag-pill {
+    background: var(--pulse-dim);
+    color: var(--pulse);
+    font-family: var(--mono);
+    font-size: .72rem;
+    padding: .2rem .55rem;
+    border-radius: 50px;
+    cursor: pointer;
+  }
+
+  .btn-save {
+    padding: .65rem 1.5rem;
+    background: var(--pulse);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: .9rem;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-save:hover { background: #e63a10; }
+  .btn-cancel {
+    padding: .65rem 1.25rem;
+    background: var(--mist);
+    color: var(--ink);
+    border: none;
+    border-radius: 10px;
+    font-family: var(--sans);
+    font-weight: 500;
+    font-size: .9rem;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-cancel:hover { background: var(--ash); color: #fff; }
+
+  /* ── VIEW NOTE MODAL ─────────────────────── */
+  .view-note-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: .5rem;
+  }
+  .view-note-meta {
+    display: flex; gap: 1rem;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    font-size: .8rem;
+    color: var(--ash);
+    font-family: var(--mono);
+    flex-wrap: wrap;
+  }
+  .view-note-body {
+    font-size: .95rem;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    color: var(--ink);
+  }
+  .share-link-box {
+    background: var(--mist);
+    border-radius: 10px;
+    padding: .75rem 1rem;
+    display: flex; align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: 1.5rem;
+    border: 1px dashed var(--ash);
+  }
+  .share-link-text {
+    font-family: var(--mono);
+    font-size: .78rem;
+    color: var(--teal);
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .btn-copy {
+    padding: .35rem .9rem;
+    background: var(--teal);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: .78rem;
+    font-family: var(--sans);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .2s;
+    flex-shrink: 0;
+  }
+  .btn-copy:hover { background: #095c60; }
+
+  /* ── PUBLIC FEED ─────────────────────────── */
+  .public-card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--mist);
+    transition: box-shadow .2s, transform .2s;
+    cursor: pointer;
+  }
+  .public-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); }
+  .public-card-author {
+    display: flex; align-items: center; gap: .65rem;
+    margin-bottom: 1rem;
+  }
+  .author-avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: var(--pulse);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .75rem; font-weight: 700; color: #fff;
+    flex-shrink: 0;
+  }
+  .author-name { font-weight: 600; font-size: .88rem; }
+  .author-time { color: var(--ash); font-size: .75rem; font-family: var(--mono); }
+
+  /* ── PROFILE MODAL ───────────────────────── */
+  .profile-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: .75rem;
+  }
+  .stat-card {
+    background: var(--mist);
+    border-radius: 12px;
+    padding: 1rem;
+    text-align: center;
+  }
+  .stat-num {
+    font-size: 1.8rem;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--pulse);
+  }
+  .stat-label {
+    font-size: .75rem;
+    color: var(--ash);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-weight: 600;
+  }
+
+  /* ── RESPONSIVE ──────────────────────────── */
+  @media (max-width: 900px) {
+    #auth-screen { grid-template-columns: 1fr; }
+    .auth-hero { display: none; }
+    .app-body { grid-template-columns: 1fr; }
+    .sidebar { position: static; display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    .sidebar-section { margin-bottom: 0; }
+    .sidebar-label { display: none; }
+    .btn-new-note { width: auto; }
+    .topbar { padding: 0 1rem; }
+    .topbar-nav { display: none; }
+  }
+  @media (max-width: 560px) {
+    .notes-grid { grid-template-columns: 1fr; }
+    .notes-header { flex-direction: column; align-items: flex-start; gap: .75rem; }
+    .modal-box { border-radius: 16px; }
+    .app-body { padding: 1rem; }
+    .profile-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ── SCROLL ──────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--mist); border-radius: 50px; }
+</style>
+</head>
+<body>
+
+<!-- TOAST AREA -->
+<div id="toast-area"></div>
+
+<!-- ══════════════════════════════════════════ -->
+<!--  AUTH SCREEN                               -->
+<!-- ══════════════════════════════════════════ -->
+<div id="auth-screen">
+  <!-- Left hero -->
+  <div class="auth-hero">
+    <div class="hero-label">◆ Open Source Note Sharing</div>
+    <h1 class="hero-title">Your ideas,<br /><em>shared openly.</em></h1>
+    <p class="hero-desc">Write, organize, and publish notes to the world — or keep them private. NoteFlow is your open canvas.</p>
+    <div class="hero-tags">
+      <span class="hero-tag"># markdown-ready</span>
+      <span class="hero-tag"># instant-share</span>
+      <span class="hero-tag"># open-source</span>
+      <span class="hero-tag"># free-forever</span>
+    </div>
+    <div class="floating-notes" aria-hidden="true">
+      <div class="fn-card">📌 Meeting notes — Jan 15</div>
+      <div class="fn-card">💡 Startup idea draft…</div>
+      <div class="fn-card">📖 Book summary: Thinking Fast</div>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="auth-panel">
+    <div class="auth-box">
+      <div class="auth-logo">
+        <div class="logo-dot"></div>
+        NoteFlow
+      </div>
+
+      <div class="tab-row">
+        <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+        <button class="tab-btn" onclick="switchTab('register')">Register</button>
+      </div>
+
+      <!-- Login form -->
+      <div id="login-form">
+        <h2 class="auth-title">Welcome back</h2>
+        <p class="auth-sub">Sign in to access your notes.</p>
+        <div class="field-group">
+          <label class="field-label">Email</label>
+          <input type="email" class="field-input" id="login-email" placeholder="you@example.com" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Password</label>
+          <input type="password" class="field-input" id="login-password" placeholder="••••••••" />
+        </div>
+        <button class="btn-primary" onclick="doLogin()">Sign In →</button>
+        <div class="divider">or try a demo</div>
+        <button class="btn-primary" onclick="demoLogin()" style="background:var(--teal)">Use Demo Account</button>
+      </div>
+
+      <!-- Register form -->
+      <div id="register-form" class="hidden">
+        <h2 class="auth-title">Create account</h2>
+        <p class="auth-sub">Join the open notes community.</p>
+        <div class="field-group">
+          <label class="field-label">Display Name</label>
+          <input type="text" class="field-input" id="reg-name" placeholder="Your Name" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Email</label>
+          <input type="email" class="field-input" id="reg-email" placeholder="you@example.com" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Password</label>
+          <input type="password" class="field-input" id="reg-password" placeholder="min. 6 characters" />
+        </div>
+        <button class="btn-primary" onclick="doRegister()">Create Account →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!--  APP SCREEN                               -->
+<!-- ══════════════════════════════════════════ -->
+<div id="app-screen" class="hidden">
+
+  <!-- Topbar -->
+  <nav class="topbar">
+    <div class="topbar-logo">
+      <div class="logo-dot"></div>
+      NoteFlow
+    </div>
+    <div class="topbar-nav">
+      <button class="nav-btn active" onclick="showView('my-notes')" id="nav-my">My Notes</button>
+      <button class="nav-btn" onclick="showView('public-feed')" id="nav-feed">Public Feed</button>
+    </div>
+    <div class="topbar-user">
+      <div class="user-avatar" id="user-avatar" onclick="openProfile()">A</div>
+      <button class="btn-ghost" onclick="doLogout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <!-- Body -->
+  <div class="app-body">
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="view-my-notes">
+      <button class="btn-new-note" onclick="openEditor()">
+        <span>+</span> New Note
+      </button>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Filter</div>
+        <button class="sidebar-item active" onclick="filterNotes('all', this)" id="filter-all">
+          <span class="icon">📋</span> All Notes
+          <span class="sidebar-count" id="count-all">0</span>
+        </button>
+        <button class="sidebar-item" onclick="filterNotes('private', this)">
+          <span class="icon">🔒</span> Private
+          <span class="sidebar-count" id="count-private">0</span>
+        </button>
+        <button class="sidebar-item" onclick="filterNotes('public', this)">
+          <span class="icon">🌍</span> Public
+          <span class="sidebar-count" id="count-public">0</span>
+        </button>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Quick</div>
+        <button class="sidebar-item" onclick="showView('public-feed')">
+          <span class="icon">🔥</span> Explore Feed
+        </button>
+        <button class="sidebar-item" onclick="openProfile()">
+          <span class="icon">👤</span> My Profile
+        </button>
+      </div>
+    </aside>
+
+    <!-- Notes main -->
+    <main class="notes-main" id="view-notes-main">
+
+      <!-- My Notes view -->
+      <div id="section-my-notes">
+        <div class="notes-header">
+          <h1 class="notes-title" id="section-title">All Notes</h1>
+          <div class="search-bar">
+            <span>🔍</span>
+            <input type="text" placeholder="Search notes…" id="search-input" oninput="searchNotes()" />
+          </div>
+        </div>
+        <div class="notes-grid" id="notes-grid"></div>
+      </div>
+
+      <!-- Public feed view -->
+      <div id="section-public-feed" class="hidden">
+        <div class="notes-header">
+          <h1 class="notes-title">Public Feed</h1>
+        </div>
+        <div class="notes-grid" id="public-grid"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!--  MODALS                                    -->
+<!-- ══════════════════════════════════════════ -->
+
+<!-- Editor Modal -->
+<div class="modal-overlay hidden" id="editor-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 class="modal-title" id="editor-modal-title">New Note</h2>
+      <button class="modal-close" onclick="closeModal('editor-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" class="editor-title-input" id="note-title-input" placeholder="Note title…" />
+      <div class="editor-options">
+        <div class="toggle-group">
+          <label class="toggle">
+            <input type="checkbox" id="toggle-public" />
+            <span class="toggle-slider"></span>
+          </label>
+          <span id="toggle-label">Private</span>
+        </div>
+        <div class="tag-input-wrap">
+          <span class="text-sm muted">Tag:</span>
+          <input type="text" class="tag-input" id="tag-input" placeholder="add tag…" onkeydown="handleTagInput(event)" />
+          <div id="tag-display"></div>
+        </div>
+      </div>
+      <textarea class="editor-textarea" id="note-body-input" placeholder="Write your note here. Markdown-style formatting works great…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('editor-modal')">Cancel</button>
+      <button class="btn-save" onclick="saveNote()">Save Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- View Note Modal -->
+<div class="modal-overlay hidden" id="view-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div></div>
+      <button class="modal-close" onclick="closeModal('view-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="view-modal-content"></div>
+    <div class="modal-footer" id="view-modal-footer"></div>
+  </div>
+</div>
+
+<!-- Profile Modal -->
+<div class="modal-overlay hidden" id="profile-modal">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-header">
+      <h2 class="modal-title">Profile</h2>
+      <button class="modal-close" onclick="closeModal('profile-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem">
+        <div class="user-avatar" style="width:60px;height:60px;font-size:1.4rem" id="profile-avatar"></div>
+        <div>
+          <div style="font-weight:700;font-size:1.1rem" id="profile-name"></div>
+          <div style="color:var(--ash);font-size:.83rem;font-family:var(--mono)" id="profile-email"></div>
+        </div>
+      </div>
+      <div class="profile-grid" id="profile-stats"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('profile-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<script>
+/* ─────────────────────────────────────────────
+   STATE
+───────────────────────────────────────────── */
+let state = {
+  users: [],        // { id, name, email, password }
+  notes: [],        // { id, userId, title, body, public, tag, createdAt, updatedAt }
+  currentUser: null,
+  editingNoteId: null,
+  currentFilter: 'all',
+  currentTag: null,
+};
+
+/* ─────────────────────────────────────────────
+   PERSISTENCE
+───────────────────────────────────────────── */
+function save() {
+  localStorage.setItem('nf_state', JSON.stringify({ users: state.users, notes: state.notes }));
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('nf_state') || '{}');
+    state.users = s.users || [];
+    state.notes = s.notes || [];
+  } catch(e) {}
+}
+
+/* ─────────────────────────────────────────────
+   TOAST
+───────────────────────────────────────────── */
+function toast(msg, type = '') {
+  const area = document.getElementById('toast-area');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  area.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+/* ─────────────────────────────────────────────
+   AUTH
+───────────────────────────────────────────── */
+function switchTab(tab) {
+  const tabs = document.querySelectorAll('.tab-btn');
+  tabs[0].classList.toggle('active', tab === 'login');
+  tabs[1].classList.toggle('active', tab === 'register');
+  document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('register-form').classList.toggle('hidden', tab !== 'register');
+}
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pw = document.getElementById('login-password').value;
+  if (!email || !pw) { toast('Please fill all fields.'); return; }
+  const user = state.users.find(u => u.email === email && u.password === pw);
+  if (!user) { toast('Invalid email or password.'); return; }
+  enterApp(user);
+}
+
+function doRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pw = document.getElementById('reg-password').value;
+  if (!name || !email || !pw) { toast('Please fill all fields.'); return; }
+  if (pw.length < 6) { toast('Password must be at least 6 characters.'); return; }
+  if (state.users.find(u => u.email === email)) { toast('Email already registered.'); return; }
+  const user = { id: Date.now().toString(), name, email, password: pw };
+  state.users.push(user);
+  save();
+  toast('Account created!', 'success');
+  enterApp(user);
+}
+
+function demoLogin() {
+  let demo = state.users.find(u => u.email === 'demo@noteflow.app');
+  if (!demo) {
+    demo = { id: 'demo', name: 'Demo User', email: 'demo@noteflow.app', password: 'demo123' };
+    state.users.push(demo);
+    // seed some notes
+    const demoNotes = [
+      { id: 'dn1', userId: 'demo', title: 'Ideas for My Startup', body: 'A platform that connects remote workers with local coffee shops. Key features:\n\n— Verified quiet work spots\n— Hourly check-ins\n— Monthly subscriptions\n\nThis solves the WFH isolation problem without the full co-working commitment.', public: true, tag: 'ideas', createdAt: Date.now() - 86400000*3 },
+      { id: 'dn2', userId: 'demo', title: 'Book Notes: Atomic Habits', body: 'Main insight: systems beat goals. The 1% rule — small daily improvements compound dramatically over time.\n\nFour laws of behavior change:\n1. Make it obvious\n2. Make it attractive\n3. Make it easy\n4. Make it satisfying', public: true, tag: 'books', createdAt: Date.now() - 86400000*2 },
+      { id: 'dn3', userId: 'demo', title: 'Weekly Groceries', body: 'Eggs, oat milk, avocados (x4), sourdough, greek yogurt, chicken thighs, cherry tomatoes, spinach, feta cheese.', public: false, tag: 'personal', createdAt: Date.now() - 86400000 },
+    ];
+    state.notes.push(...demoNotes);
+    save();
+  }
+  enterApp(demo);
+}
+
+function enterApp(user) {
+  state.currentUser = user;
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app-screen').classList.remove('hidden');
+  const initials = user.name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('user-avatar').textContent = initials;
+  renderNotes();
+}
+
+function doLogout() {
+  state.currentUser = null;
+  document.getElementById('app-screen').classList.add('hidden');
+  document.getElementById('auth-screen').classList.remove('hidden');
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+  switchTab('login');
+  toast('Signed out.', 'success');
+}
+
+/* ─────────────────────────────────────────────
+   VIEWS
+───────────────────────────────────────────── */
+function showView(v) {
+  document.getElementById('section-my-notes').classList.toggle('hidden', v !== 'my-notes');
+  document.getElementById('section-public-feed').classList.toggle('hidden', v !== 'public-feed');
+  document.getElementById('nav-my').classList.toggle('active', v === 'my-notes');
+  document.getElementById('nav-feed').classList.toggle('active', v === 'public-feed');
+  if (v === 'public-feed') renderPublicFeed();
+}
+
+/* ─────────────────────────────────────────────
+   NOTES CRUD
+───────────────────────────────────────────── */
+function myNotes() {
+  return state.notes.filter(n => n.userId === state.currentUser.id);
+}
+
+function renderNotes(filterOverride) {
+  const f = filterOverride || state.currentFilter;
+  const search = document.getElementById('search-input')?.value?.toLowerCase() || '';
+  let notes = myNotes();
+
+  if (f === 'private') notes = notes.filter(n => !n.public);
+  if (f === 'public')  notes = notes.filter(n => n.public);
+  if (search) notes = notes.filter(n =>
+    n.title.toLowerCase().includes(search) || n.body.toLowerCase().includes(search)
+  );
+  notes.sort((a,b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+
+  const all = myNotes();
+  document.getElementById('count-all').textContent = all.length;
+  document.getElementById('count-private').textContent = all.filter(n=>!n.public).length;
+  document.getElementById('count-public').textContent = all.filter(n=>n.public).length;
+
+  const grid = document.getElementById('notes-grid');
+  if (!notes.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">📝</div><h3>No notes yet</h3><p>Create your first note and share it with the world.</p><button class="btn-inline" onclick="openEditor()">Write a note</button></div>`;
+    return;
+  }
+
+  grid.innerHTML = notes.map(n => noteCard(n)).join('');
+}
+
+function noteCard(n) {
+  const date = new Date(n.createdAt).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+  const tagBadge = n.tag ? `<span class="note-card-tag">${escHtml(n.tag)}</span>` : '';
+  const vis = n.public
+    ? `<span class="note-card-tag public">🌍 public</span>`
+    : `<span class="note-card-tag private">🔒 private</span>`;
+  return `
+  <div class="note-card ${n.public?'shared':''}" onclick="viewNote('${n.id}')">
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap">${vis}${tagBadge}</div>
+    <div class="note-card-title">${escHtml(n.title || 'Untitled')}</div>
+    <div class="note-card-body">${escHtml(n.body)}</div>
+    <div class="note-card-footer">
+      <div class="note-card-meta">${date}</div>
+      <div class="note-card-actions" onclick="event.stopPropagation()">
+        <button class="card-action-btn share" title="Share" onclick="shareNote('${n.id}')" ${!n.public?'disabled style="opacity:.4;cursor:not-allowed"':''}>🔗</button>
+        <button class="card-action-btn" title="Edit" onclick="openEditor('${n.id}')">✏️</button>
+        <button class="card-action-btn danger" title="Delete" onclick="deleteNote('${n.id}')">🗑️</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function searchNotes() { renderNotes(); }
+
+function filterNotes(f, el) {
+  state.currentFilter = f;
+  document.querySelectorAll('.sidebar-item').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const titles = { all:'All Notes', private:'Private Notes', public:'Public Notes' };
+  document.getElementById('section-title').textContent = titles[f];
+  renderNotes(f);
+}
+
+/* ─────────────────────────────────────────────
+   EDITOR
+───────────────────────────────────────────── */
+let editorTag = null;
+
+function openEditor(noteId) {
+  state.editingNoteId = noteId || null;
+  editorTag = null;
+  const note = noteId ? state.notes.find(n => n.id === noteId) : null;
+  document.getElementById('editor-modal-title').textContent = noteId ? 'Edit Note' : 'New Note';
+  document.getElementById('note-title-input').value = note?.title || '';
+  document.getElementById('note-body-input').value = note?.body || '';
+  document.getElementById('toggle-public').checked = note?.public || false;
+  document.getElementById('toggle-label').textContent = (note?.public) ? 'Public' : 'Private';
+  editorTag = note?.tag || null;
+  document.getElementById('tag-input').value = '';
+  renderTagDisplay();
+  document.getElementById('toggle-public').onchange = function() {
+    document.getElementById('toggle-label').textContent = this.checked ? 'Public' : 'Private';
+  };
+  document.getElementById('editor-modal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('note-title-input').focus(), 100);
+}
+
+function handleTagInput(e) {
+  if (e.key === 'Enter') {
+    const v = e.target.value.trim().toLowerCase().replace(/\s+/g,'-');
+    if (v) { editorTag = v; e.target.value = ''; renderTagDisplay(); }
+  }
+}
+function renderTagDisplay() {
+  document.getElementById('tag-display').innerHTML = editorTag
+    ? `<span class="tag-pill" title="click to remove" onclick="editorTag=null;renderTagDisplay()">× ${editorTag}</span>`
+    : '';
+}
+
+function saveNote() {
+  const title = document.getElementById('note-title-input').value.trim();
+  const body = document.getElementById('note-body-input').value.trim();
+  const pub = document.getElementById('toggle-public').checked;
+  if (!title && !body) { toast('Add a title or some text first.'); return; }
+  if (state.editingNoteId) {
+    const n = state.notes.find(n => n.id === state.editingNoteId);
+    n.title = title; n.body = body; n.public = pub; n.tag = editorTag; n.updatedAt = Date.now();
+    toast('Note updated.', 'success');
+  } else {
+    state.notes.push({
+      id: Date.now().toString(),
+      userId: state.currentUser.id,
+      title, body, public: pub, tag: editorTag,
+      createdAt: Date.now(), updatedAt: Date.now()
+    });
+    toast('Note saved!', 'success');
+  }
+  save(); closeModal('editor-modal'); renderNotes();
+}
+
+function deleteNote(id) {
+  if (!confirm('Delete this note?')) return;
+  state.notes = state.notes.filter(n => n.id !== id);
+  save(); toast('Note deleted.'); renderNotes();
+}
+
+/* ─────────────────────────────────────────────
+   VIEW NOTE
+───────────────────────────────────────────── */
+function viewNote(id) {
+  const n = state.notes.find(n => n.id === id);
+  if (!n) return;
+  const date = new Date(n.createdAt).toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const vis = n.public ? '🌍 Public' : '🔒 Private';
+  const tag = n.tag ? `· #${n.tag}` : '';
+  document.getElementById('view-modal-content').innerHTML = `
+    <div class="note-card-tag ${n.public?'public':'private'}" style="margin-bottom:1rem">${vis}</div>
+    <div class="view-note-title">${escHtml(n.title || 'Untitled')}</div>
+    <div class="view-note-meta">
+      <span>${date}</span>
+      <span class="mono">${tag}</span>
+    </div>
+    <div class="view-note-body">${escHtml(n.body || '(empty note)')}</div>
+    ${n.public ? `<div class="share-link-box">
+      <span class="share-link-text">noteflow.app/note/${n.id}</span>
+      <button class="btn-copy" onclick="copyLink('noteflow.app/note/${n.id}')">Copy Link</button>
+    </div>` : ''}
+  `;
+  const isOwner = n.userId === state.currentUser.id;
+  document.getElementById('view-modal-footer').innerHTML = isOwner ? `
+    <button class="btn-cancel" onclick="closeModal('view-modal')">Close</button>
+    <button class="btn-save" onclick="closeModal('view-modal');openEditor('${n.id}')">Edit</button>
+  ` : `<button class="btn-cancel" onclick="closeModal('view-modal')">Close</button>`;
+  document.getElementById('view-modal').classList.remove('hidden');
+}
+
+function shareNote(id) {
+  const n = state.notes.find(n => n.id === id);
+  if (!n || !n.public) return;
+  viewNote(id);
+}
+
+function copyLink(link) {
+  navigator.clipboard?.writeText(link).catch(()=>{});
+  toast('Link copied!', 'success');
+}
+
+/* ─────────────────────────────────────────────
+   PUBLIC FEED
+───────────────────────────────────────────── */
+function renderPublicFeed() {
+  const notes = state.notes.filter(n => n.public).sort((a,b) => b.createdAt - a.createdAt);
+  const grid = document.getElementById('public-grid');
+  if (!notes.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">🌍</div><h3>No public notes yet</h3><p>Be the first to share a note publicly.</p></div>`;
+    return;
+  }
+  grid.innerHTML = notes.map(n => {
+    const author = state.users.find(u => u.id === n.userId) || { name: 'Unknown' };
+    const initials = author.name.split(' ').map(x=>x[0]).join('').toUpperCase().slice(0,2);
+    const date = new Date(n.createdAt).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    const tag = n.tag ? `<span class="note-card-tag" style="margin-bottom:.75rem">#${escHtml(n.tag)}</span>` : '';
+    return `<div class="public-card" onclick="viewNote('${n.id}')">
+      <div class="public-card-author">
+        <div class="author-avatar">${initials}</div>
+        <div>
+          <div class="author-name">${escHtml(author.name)}</div>
+          <div class="author-time">${date}</div>
+        </div>
+      </div>
+      ${tag}
+      <div class="note-card-title">${escHtml(n.title || 'Untitled')}</div>
+      <div class="note-card-body" style="margin-top:.4rem">${escHtml(n.body)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ─────────────────────────────────────────────
+   PROFILE
+───────────────────────────────────────────── */
+function openProfile() {
+  const u = state.currentUser;
+  const initials = u.name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('profile-avatar').textContent = initials;
+  document.getElementById('profile-name').textContent = u.name;
+  document.getElementById('profile-email').textContent = u.email;
+  const all = myNotes();
+  const pub = all.filter(n=>n.public).length;
+  document.getElementById('profile-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-num">${all.length}</div><div class="stat-label">Total Notes</div></div>
+    <div class="stat-card"><div class="stat-num">${pub}</div><div class="stat-label">Public</div></div>
+    <div class="stat-card"><div class="stat-num">${all.length-pub}</div><div class="stat-label">Private</div></div>
+    <div class="stat-card"><div class="stat-num">${[...new Set(all.map(n=>n.tag).filter(Boolean))].length}</div><div class="stat-label">Tags Used</div></div>
+  `;
+  document.getElementById('profile-modal').classList.remove('hidden');
+}
+
+/* ─────────────────────────────────────────────
+   MODALS
+───────────────────────────────────────────── */
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
+});
+
+/* ─────────────────────────────────────────────
+   UTILS
+───────────────────────────────────────────── */
+function escHtml(str) {
+  return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ─────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────── */
+load();
+</script>
+</body>
+</html>
